@@ -54,6 +54,48 @@ This project adheres to the [Grafana Code of Conduct](https://github.com/grafana
    mage -v
    ```
 
+## Data Source Configuration Schema
+
+`pkg/schema/dsconfig.json` is the **single source of truth** for the data source's configuration surface: every field a user can set, where it is stored (`root`, `jsonData`, `secureJsonData`), its type, validation rules and UI hints. Provisioning, documentation and automation consume it.
+
+The format is defined by [`grafana/dsconfig`](https://github.com/grafana/dsconfig/tree/main/dsconfig):
+
+- [README](https://github.com/grafana/dsconfig/tree/main/dsconfig#readme): concepts and worked examples.
+- [`schema.md`](https://github.com/grafana/dsconfig/blob/main/dsconfig/schema.md): property reference.
+- [`schema.json`](https://github.com/grafana/dsconfig/blob/main/dsconfig/schema.json): the JSON Schema `dsconfig.json` validates against. The `$schema` key pins it and must always match the `github.com/grafana/dsconfig/dsconfig` version in `go.mod`; bump them together.
+
+### Layout
+
+| File in `pkg/schema/` | Description                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `dsconfig.json`       | Source of truth. **Edit this.**                                                                               |
+| `dsconfig_test.go`    | Wires the schema into the shared conformance suite; holds `SecureKeys`.                                       |
+| `*.gen.json`          | Generated. **Never hand-edit.** `npm run build` copies them into `dist/schema/` through `webpack.config.ts`. |
+
+### Adding a new settings option
+
+1. Declare the field in `dsconfig.json` under `fields` and add its `id` to `groups[].fieldRefs`. Ids follow `<target>_<key>`, for example `jsonData_tagLimit`.
+2. Add a matching field to `Settings` in `pkg/schema/models/settings.go` with a json tag equal to the schema `key`. Parity is enforced in both directions. Secrets (`secureJsonData`) get no struct field; add the key to `SecureKeys` in `dsconfig_test.go` instead.
+3. Regenerate the artifacts and commit them:
+
+   ```shell
+   go generate ./pkg/schema/...
+   ```
+
+4. Verify:
+
+   ```shell
+   go test ./pkg/schema/...
+   ```
+
+If you touched data source settings, run `go generate ./pkg/schema/...` and commit the regenerated `.gen.json` artifacts.
+
+### When the conformance suite fails
+
+- `SchemaArtifactInSync`: a `.gen.json` file has drifted. Run `go generate ./pkg/schema/...` and commit the result.
+- `JSONDataMatchesStruct` / `JSONDataTypesMatchStruct`: the schema and the test model disagree on keys or types. Update whichever side is behind.
+- `SecureValuesMatchLoadSettings`: the schema's `secureJsonData` fields and `SecureKeys` disagree.
+
 ## Local development environment
 
 `npm run server` starts a local Tempo instance and a Grafana instance with the plugin pre-provisioned:
