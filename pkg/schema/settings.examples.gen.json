@@ -1,3 +1,71 @@
 {
-  "examples": null
+  "examples": {
+    "": {
+      "summary": "Minimal configuration",
+      "description": "Connect to a Tempo instance with no authentication. Only the URL is required.",
+      "value": {
+        "apiVersion": "tempo.datasource.grafana.app/v0alpha1",
+        "kind": "DataSource",
+        "spec": {
+          "url": "http://localhost:3200"
+        }
+      }
+    },
+    "basicAuth": {
+      "summary": "Basic authentication",
+      "description": "Authenticate with a username and password. Basic auth also applies to gRPC streaming. Use at most one of basicAuth and oauthPassThru.",
+      "value": {
+        "apiVersion": "tempo.datasource.grafana.app/v0alpha1",
+        "kind": "DataSource",
+        "secure": {
+          "basicAuthPassword": {
+            "create": "REPLACE_WITH_PASSWORD"
+          }
+        },
+        "spec": {
+          "basicAuth": true,
+          "basicAuthUser": "tempo-user",
+          "url": "https://tempo.example.com"
+        }
+      }
+    },
+    "correlations": {
+      "summary": "Trace to logs, service graph and tag settings",
+      "description": "Link spans to a Loki data source with tracesToLogsV2, read service graph metrics from a Prometheus data source, enable the node graph and streaming search, and change how tags are loaded. timeRangeForTags is in seconds and tagLimit is the maximum number of tags and tag values.",
+      "value": {
+        "apiVersion": "tempo.datasource.grafana.app/v0alpha1",
+        "kind": "DataSource",
+        "spec": {
+          "jsonData": {
+            "nodeGraph": {
+              "enabled": true
+            },
+            "serviceMap": {
+              "datasourceUid": "prometheus-uid"
+            },
+            "streamingEnabled": {
+              "search": true
+            },
+            "tagLimit": 5000,
+            "timeRangeForTags": 86400,
+            "tracesToLogsV2": {
+              "customQuery": false,
+              "datasourceUid": "loki-uid",
+              "filterBySpanID": false,
+              "filterByTraceID": true,
+              "spanEndTimeShift": "1h",
+              "spanStartTimeShift": "-1h",
+              "tags": [
+                {
+                  "key": "service.name",
+                  "value": "service"
+                }
+              ]
+            }
+          },
+          "url": "http://localhost:3200"
+        }
+      }
+    }
+  }
 }
