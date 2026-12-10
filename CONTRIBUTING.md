@@ -88,8 +88,6 @@ The format is defined by [`grafana/dsconfig`](https://github.com/grafana/dsconfi
    go test ./pkg/schema/...
    ```
 
-If you touched data source settings, run `go generate ./pkg/schema/...` and commit the regenerated `.gen.json` artifacts.
-
 ### When the conformance suite fails
 
 - `SchemaArtifactInSync`: a `.gen.json` file has drifted. Run `go generate ./pkg/schema/...` and commit the result.
