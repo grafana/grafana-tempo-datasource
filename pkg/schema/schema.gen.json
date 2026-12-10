@@ -163,8 +163,7 @@
               }
             },
             "tagLimit": {
-              "description": "Max tags and tag values shown in the query editor. Defaults to 5000.",
-              "type": "number"
+              "description": "Max tags and tag values shown in the query editor. Defaults to 5000. The UI currently stores the value as a numeric string (for example `\"1000\"`); a number is also accepted."
             },
             "timeRangeForTags": {
               "description": "Only the most recent part of the selected time range is searched when loading tags and tag values. The UI offers 1800 (30 minutes), 10800 (3 hours), 86400 (24 hours), 259200 (3 days) and 604800 (7 days) seconds. Provisioning may set any number of seconds (for example `3600`) or a duration string (for example `\"3d\"`).",

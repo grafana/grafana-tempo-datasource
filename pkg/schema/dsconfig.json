@@ -567,8 +567,8 @@
       "id": "jsonData_tagLimit",
       "key": "tagLimit",
       "label": "Max tags and tag values",
-      "description": "Max tags and tag values shown in the query editor. Defaults to 5000.",
-      "valueType": "number",
+      "description": "Max tags and tag values shown in the query editor. Defaults to 5000. The UI currently stores the value as a numeric string (for example `\"1000\"`); a number is also accepted.",
+      "valueType": "any",
       "target": "jsonData",
       "ui": {
         "component": "input",
