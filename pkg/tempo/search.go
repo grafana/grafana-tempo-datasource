@@ -175,6 +175,13 @@ func createSearchRequest(ctx context.Context, dsInfo *DatasourceInfo, model *dat
 	return req, nil
 }
 
+// searchFrameMeta is the Meta.Custom of search frames. Its "metrics" key matches
+// Tempo's /api/search JSON and the streaming search path, so callers can tell a
+// partial search (completedJobs < totalJobs) from a complete one.
+type searchFrameMeta struct {
+	Metrics *tempopb.SearchMetrics `json:"metrics,omitempty"`
+}
+
 func transformTraceSearchResponse(pCtx backend.PluginContext, response *tempopb.SearchResponse) ([]*data.Frame, error) {
 	tracesFrame := data.NewFrame("Traces")
 	tracesFrame.Fields = append(tracesFrame.Fields, data.NewField("traceID", nil, []string{}).SetConfig(&data.FieldConfig{
@@ -217,6 +224,10 @@ func transformTraceSearchResponse(pCtx backend.PluginContext, response *tempopb.
 
 	if response == nil {
 		return []*data.Frame{tracesFrame}, nil
+	}
+
+	if response.Metrics != nil {
+		tracesFrame.Meta.Custom = searchFrameMeta{Metrics: response.Metrics}
 	}
 
 	if len(response.Traces) == 0 {
@@ -465,6 +476,10 @@ func transformSpanSearchResponse(pCtx backend.PluginContext, response *tempopb.S
 
 	if response == nil {
 		return []*data.Frame{spansFrame}, nil
+	}
+
+	if response.Metrics != nil {
+		spansFrame.Meta.Custom = searchFrameMeta{Metrics: response.Metrics}
 	}
 
 	if len(response.Traces) == 0 {
