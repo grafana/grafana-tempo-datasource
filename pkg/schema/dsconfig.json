@@ -1,0 +1,743 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/dsconfig/refs/tags/dsconfig/v0.0.14/dsconfig/schema.json",
+  "schemaVersion": "v1",
+  "pluginType": "tempo",
+  "pluginName": "Tempo",
+  "docURL": "https://grafana.com/docs/grafana/latest/datasources/tempo/",
+  "baseFields": [
+    {
+      "from": "plugin_sdk_settings",
+      "exclude": ["plugin_sdk_settings.access", "plugin_sdk_settings.withCredentials", "plugin_sdk_settings.sigV4Auth"],
+      "patch": {
+        "plugin_sdk_settings.url": {
+          "placeholder": "http://localhost:3200"
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "id": "jsonData_enableSecureSocksProxy",
+      "key": "enableSecureSocksProxy",
+      "label": "Secure Socks Proxy",
+      "description": "Connect through the Grafana private data source connect proxy. Only shown when the proxy is enabled in Grafana.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "defaultValue": false,
+      "ui": {
+        "component": "switch"
+      }
+    },
+    {
+      "id": "jsonData_streamingEnabled_search",
+      "key": "search",
+      "section": "streamingEnabled",
+      "label": "Search streaming",
+      "description": "Stream search results. Tempo 2.2.0+. Needs gRPC/HTTP2 end to end. The backend reads this key.",
+      "valueType": "boolean",
+      "target": "jsonData"
+    },
+    {
+      "id": "jsonData_streamingEnabled_metrics",
+      "key": "metrics",
+      "section": "streamingEnabled",
+      "label": "Metrics streaming",
+      "description": "Stream metrics query results. Tempo 2.7.0+. Needs gRPC/HTTP2 end to end. Frontend-only.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogsV2_datasourceUid",
+      "key": "datasourceUid",
+      "section": "tracesToLogsV2",
+      "label": "Data source",
+      "description": "UID of the logs data source.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogsV2_tags",
+      "key": "tags",
+      "section": "tracesToLogsV2",
+      "label": "Tags",
+      "description": "Span attributes mapped to log labels. `value` is the label name; empty means the same as `key`.",
+      "valueType": "array",
+      "target": "jsonData",
+      "item": {
+        "valueType": "object",
+        "fields": [
+          {
+            "id": "jsonData_tracesToLogsV2_tags.item.key",
+            "key": "key",
+            "label": "Key",
+            "valueType": "string",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_tracesToLogsV2_tags.item.value",
+            "key": "value",
+            "label": "Value",
+            "valueType": "string",
+            "isItemField": true
+          }
+        ]
+      },
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogsV2_spanStartTimeShift",
+      "key": "spanStartTimeShift",
+      "section": "tracesToLogsV2",
+      "label": "Span start time shift",
+      "description": "Shift the start of the span time range, for example `-1h`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogsV2_spanEndTimeShift",
+      "key": "spanEndTimeShift",
+      "section": "tracesToLogsV2",
+      "label": "Span end time shift",
+      "description": "Shift the end of the span time range, for example `1h`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogsV2_filterByTraceID",
+      "key": "filterByTraceID",
+      "section": "tracesToLogsV2",
+      "label": "Filter by trace ID",
+      "description": "Add a trace ID filter to the logs query.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogsV2_filterBySpanID",
+      "key": "filterBySpanID",
+      "section": "tracesToLogsV2",
+      "label": "Filter by span ID",
+      "description": "Add a span ID filter to the logs query.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogsV2_query",
+      "key": "query",
+      "section": "tracesToLogsV2",
+      "label": "Query",
+      "description": "Custom logs query. Used when `customQuery` is true.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogsV2_customQuery",
+      "key": "customQuery",
+      "section": "tracesToLogsV2",
+      "label": "Use custom query",
+      "description": "Use `query` instead of the generated logs query.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogs_datasourceUid",
+      "key": "datasourceUid",
+      "section": "tracesToLogs",
+      "label": "Data source",
+      "description": "UID of the logs data source. Legacy; use `tracesToLogsV2`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["legacy", "frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogs_tags",
+      "key": "tags",
+      "section": "tracesToLogs",
+      "label": "Tags",
+      "description": "Span attribute names to map to log labels.",
+      "valueType": "array",
+      "target": "jsonData",
+      "item": {
+        "valueType": "string"
+      },
+      "tags": ["legacy", "frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogs_mappedTags",
+      "key": "mappedTags",
+      "section": "tracesToLogs",
+      "label": "Mapped tags",
+      "description": "Span attribute to log label mapping, used when `mapTagNamesEnabled` is true.",
+      "valueType": "array",
+      "target": "jsonData",
+      "item": {
+        "valueType": "object",
+        "fields": [
+          {
+            "id": "jsonData_tracesToLogs_mappedTags.item.key",
+            "key": "key",
+            "label": "Key",
+            "valueType": "string",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_tracesToLogs_mappedTags.item.value",
+            "key": "value",
+            "label": "Value",
+            "valueType": "string",
+            "isItemField": true
+          }
+        ]
+      },
+      "tags": ["legacy", "frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogs_mapTagNamesEnabled",
+      "key": "mapTagNamesEnabled",
+      "section": "tracesToLogs",
+      "label": "Map tag names",
+      "description": "Use `mappedTags` to rename span attributes to log labels.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["legacy", "frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogs_spanStartTimeShift",
+      "key": "spanStartTimeShift",
+      "section": "tracesToLogs",
+      "label": "Span start time shift",
+      "description": "Shift the start of the span time range, for example `-1h`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["legacy", "frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogs_spanEndTimeShift",
+      "key": "spanEndTimeShift",
+      "section": "tracesToLogs",
+      "label": "Span end time shift",
+      "description": "Shift the end of the span time range, for example `1h`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["legacy", "frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogs_filterByTraceID",
+      "key": "filterByTraceID",
+      "section": "tracesToLogs",
+      "label": "Filter by trace ID",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["legacy", "frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogs_filterBySpanID",
+      "key": "filterBySpanID",
+      "section": "tracesToLogs",
+      "label": "Filter by span ID",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["legacy", "frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToLogs_lokiSearch",
+      "key": "lokiSearch",
+      "section": "tracesToLogs",
+      "label": "Loki search",
+      "description": "Legacy option to search Loki for the trace ID.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["legacy", "frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToMetrics_datasourceUid",
+      "key": "datasourceUid",
+      "section": "tracesToMetrics",
+      "label": "Data source",
+      "description": "UID of the metrics data source.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToMetrics_tags",
+      "key": "tags",
+      "section": "tracesToMetrics",
+      "label": "Tags",
+      "description": "Span attributes mapped to metric labels. `value` is the label name; empty means the same as `key`.",
+      "valueType": "array",
+      "target": "jsonData",
+      "item": {
+        "valueType": "object",
+        "fields": [
+          {
+            "id": "jsonData_tracesToMetrics_tags.item.key",
+            "key": "key",
+            "label": "Key",
+            "valueType": "string",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_tracesToMetrics_tags.item.value",
+            "key": "value",
+            "label": "Value",
+            "valueType": "string",
+            "isItemField": true
+          }
+        ]
+      },
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToMetrics_queries",
+      "key": "queries",
+      "section": "tracesToMetrics",
+      "label": "Queries",
+      "description": "Metric queries linked from spans. Use `$__tags` to insert the mapped tags.",
+      "valueType": "array",
+      "target": "jsonData",
+      "item": {
+        "valueType": "object",
+        "fields": [
+          {
+            "id": "jsonData_tracesToMetrics_queries.item.name",
+            "key": "name",
+            "label": "Link label",
+            "valueType": "string",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_tracesToMetrics_queries.item.query",
+            "key": "query",
+            "label": "Query",
+            "valueType": "string",
+            "isItemField": true
+          }
+        ]
+      },
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToMetrics_spanStartTimeShift",
+      "key": "spanStartTimeShift",
+      "section": "tracesToMetrics",
+      "label": "Span start time shift",
+      "description": "Shift the start of the span time range, for example `-1h`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToMetrics_spanEndTimeShift",
+      "key": "spanEndTimeShift",
+      "section": "tracesToMetrics",
+      "label": "Span end time shift",
+      "description": "Shift the end of the span time range, for example `1h`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToProfiles_datasourceUid",
+      "key": "datasourceUid",
+      "section": "tracesToProfiles",
+      "label": "Data source",
+      "description": "UID of the profiles data source.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToProfiles_tags",
+      "key": "tags",
+      "section": "tracesToProfiles",
+      "label": "Tags",
+      "description": "Span attributes mapped to profile labels. `value` is the label name; empty means the same as `key`.",
+      "valueType": "array",
+      "target": "jsonData",
+      "item": {
+        "valueType": "object",
+        "fields": [
+          {
+            "id": "jsonData_tracesToProfiles_tags.item.key",
+            "key": "key",
+            "label": "Key",
+            "valueType": "string",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_tracesToProfiles_tags.item.value",
+            "key": "value",
+            "label": "Value",
+            "valueType": "string",
+            "isItemField": true
+          }
+        ]
+      },
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToProfiles_profileTypeId",
+      "key": "profileTypeId",
+      "section": "tracesToProfiles",
+      "label": "Profile type",
+      "description": "Profile type ID to query, for example `process_cpu:cpu:nanoseconds:cpu:nanoseconds`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToProfiles_query",
+      "key": "query",
+      "section": "tracesToProfiles",
+      "label": "Query",
+      "description": "Custom profiles query. Used when `customQuery` is true.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tracesToProfiles_customQuery",
+      "key": "customQuery",
+      "section": "tracesToProfiles",
+      "label": "Use custom query",
+      "description": "Use `query` instead of the generated profiles query.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_serviceMap_datasourceUid",
+      "key": "datasourceUid",
+      "section": "serviceMap",
+      "label": "Data source",
+      "description": "UID of the Prometheus data source that holds the service graph metrics.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_nodeGraph_enabled",
+      "key": "enabled",
+      "section": "nodeGraph",
+      "label": "Enable node graph",
+      "description": "Show the node graph above the trace view.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_search_hide",
+      "key": "hide",
+      "section": "search",
+      "label": "Hide search",
+      "description": "Hide the Search tab in the query editor.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_search_filters",
+      "key": "filters",
+      "section": "search",
+      "label": "Static filters",
+      "description": "Static TraceQL filters pre-set in the search editor.",
+      "valueType": "array",
+      "target": "jsonData",
+      "item": {
+        "valueType": "object",
+        "fields": [
+          {
+            "id": "jsonData_search_filters.item.id",
+            "key": "id",
+            "label": "ID",
+            "valueType": "string",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_search_filters.item.isCustomValue",
+            "key": "isCustomValue",
+            "label": "Custom value",
+            "valueType": "boolean",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_search_filters.item.label",
+            "key": "label",
+            "label": "Label",
+            "valueType": "string",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_search_filters.item.operator",
+            "key": "operator",
+            "label": "Operator",
+            "valueType": "string",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_search_filters.item.scope",
+            "key": "scope",
+            "label": "Scope",
+            "valueType": "string",
+            "isItemField": true,
+            "validations": [
+              {
+                "type": "allowedValues",
+                "values": ["event", "instrumentation", "intrinsic", "link", "resource", "span", "unscoped"]
+              }
+            ]
+          },
+          {
+            "id": "jsonData_search_filters.item.tag",
+            "key": "tag",
+            "label": "Tag",
+            "valueType": "string",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_search_filters.item.value",
+            "key": "value",
+            "label": "Value",
+            "valueType": "any",
+            "isItemField": true
+          },
+          {
+            "id": "jsonData_search_filters.item.valueType",
+            "key": "valueType",
+            "label": "Value type",
+            "valueType": "string",
+            "isItemField": true
+          }
+        ]
+      },
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_traceQuery_timeShiftEnabled",
+      "key": "timeShiftEnabled",
+      "section": "traceQuery",
+      "label": "Time shift enabled",
+      "description": "Apply the span time shifts to TraceID queries.",
+      "valueType": "boolean",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_traceQuery_spanStartTimeShift",
+      "key": "spanStartTimeShift",
+      "section": "traceQuery",
+      "label": "Span start time shift",
+      "description": "Shift the start of the span time range, for example `-1h`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_traceQuery_spanEndTimeShift",
+      "key": "spanEndTimeShift",
+      "section": "traceQuery",
+      "label": "Span end time shift",
+      "description": "Shift the end of the span time range, for example `1h`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_timeRangeForTags",
+      "key": "timeRangeForTags",
+      "label": "Time range in query",
+      "description": "Only the most recent part of the selected time range is searched when loading tags and tag values. The UI offers 1800 (30 minutes), 10800 (3 hours), 86400 (24 hours), 259200 (3 days) and 604800 (7 days) seconds. Provisioning may set any number of seconds (for example `3600`) or a duration string (for example `\"3d\"`).",
+      "valueType": "any",
+      "target": "jsonData",
+      "defaultValue": 1800,
+      "ui": {
+        "component": "select"
+      },
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_tagLimit",
+      "key": "tagLimit",
+      "label": "Max tags and tag values",
+      "description": "Max tags and tag values shown in the query editor. Defaults to 5000. The UI currently stores the value as a numeric string (for example `\"1000\"`); a number is also accepted.",
+      "valueType": "any",
+      "target": "jsonData",
+      "ui": {
+        "component": "input",
+        "placeholder": "5000"
+      },
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_spanBar_type",
+      "key": "type",
+      "section": "spanBar",
+      "label": "Label type",
+      "description": "Extra label on span bar rows.",
+      "valueType": "string",
+      "target": "jsonData",
+      "validations": [
+        {
+          "type": "allowedValues",
+          "values": ["None", "Duration", "Tag"]
+        }
+      ],
+      "tags": ["frontend-only"]
+    },
+    {
+      "id": "jsonData_spanBar_tag",
+      "key": "tag",
+      "section": "spanBar",
+      "label": "Tag",
+      "description": "Span attribute shown when type is `Tag`.",
+      "valueType": "string",
+      "target": "jsonData",
+      "tags": ["frontend-only"]
+    }
+  ],
+  "groups": [
+    {
+      "id": "connection",
+      "title": "Connection",
+      "order": 1,
+      "fieldRefs": ["plugin_sdk_settings.url"]
+    },
+    {
+      "id": "authentication",
+      "title": "Authentication",
+      "order": 2,
+      "fieldRefs": [
+        "plugin_sdk_settings.basicAuth",
+        "plugin_sdk_settings.basicAuthUser",
+        "plugin_sdk_settings.basicAuthPassword",
+        "plugin_sdk_settings.oauthPassThru",
+        "plugin_sdk_settings.tlsAuthWithCACert",
+        "plugin_sdk_settings.tlsCACert",
+        "plugin_sdk_settings.tlsAuth",
+        "plugin_sdk_settings.serverName",
+        "plugin_sdk_settings.tlsClientCert",
+        "plugin_sdk_settings.tlsClientKey",
+        "plugin_sdk_settings.tlsSkipVerify",
+        "plugin_sdk_settings.httpHeaders"
+      ]
+    },
+    {
+      "id": "streaming",
+      "title": "Streaming",
+      "order": 3,
+      "fieldRefs": ["jsonData_streamingEnabled_search", "jsonData_streamingEnabled_metrics"]
+    },
+    {
+      "id": "trace-to-logs",
+      "title": "Trace to logs",
+      "order": 4,
+      "optional": true,
+      "fieldRefs": [
+        "jsonData_tracesToLogsV2_datasourceUid",
+        "jsonData_tracesToLogsV2_tags",
+        "jsonData_tracesToLogsV2_spanStartTimeShift",
+        "jsonData_tracesToLogsV2_spanEndTimeShift",
+        "jsonData_tracesToLogsV2_filterByTraceID",
+        "jsonData_tracesToLogsV2_filterBySpanID",
+        "jsonData_tracesToLogsV2_query",
+        "jsonData_tracesToLogsV2_customQuery",
+        "jsonData_tracesToLogs_datasourceUid",
+        "jsonData_tracesToLogs_tags",
+        "jsonData_tracesToLogs_mappedTags",
+        "jsonData_tracesToLogs_mapTagNamesEnabled",
+        "jsonData_tracesToLogs_spanStartTimeShift",
+        "jsonData_tracesToLogs_spanEndTimeShift",
+        "jsonData_tracesToLogs_filterByTraceID",
+        "jsonData_tracesToLogs_filterBySpanID",
+        "jsonData_tracesToLogs_lokiSearch"
+      ]
+    },
+    {
+      "id": "trace-to-metrics",
+      "title": "Trace to metrics",
+      "order": 5,
+      "optional": true,
+      "fieldRefs": [
+        "jsonData_tracesToMetrics_datasourceUid",
+        "jsonData_tracesToMetrics_tags",
+        "jsonData_tracesToMetrics_queries",
+        "jsonData_tracesToMetrics_spanStartTimeShift",
+        "jsonData_tracesToMetrics_spanEndTimeShift"
+      ]
+    },
+    {
+      "id": "trace-to-profiles",
+      "title": "Trace to profiles",
+      "order": 6,
+      "optional": true,
+      "fieldRefs": [
+        "jsonData_tracesToProfiles_datasourceUid",
+        "jsonData_tracesToProfiles_tags",
+        "jsonData_tracesToProfiles_profileTypeId",
+        "jsonData_tracesToProfiles_query",
+        "jsonData_tracesToProfiles_customQuery"
+      ]
+    },
+    {
+      "id": "additional-settings",
+      "title": "Additional settings",
+      "order": 7,
+      "optional": true,
+      "fieldRefs": [
+        "plugin_sdk_settings.keepCookies",
+        "plugin_sdk_settings.timeout",
+        "jsonData_enableSecureSocksProxy",
+        "jsonData_serviceMap_datasourceUid",
+        "jsonData_nodeGraph_enabled",
+        "jsonData_search_hide",
+        "jsonData_search_filters",
+        "jsonData_traceQuery_timeShiftEnabled",
+        "jsonData_traceQuery_spanStartTimeShift",
+        "jsonData_traceQuery_spanEndTimeShift",
+        "jsonData_timeRangeForTags",
+        "jsonData_tagLimit",
+        "jsonData_spanBar_type",
+        "jsonData_spanBar_tag"
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "type": "group",
+      "fields": [
+        "jsonData_tracesToLogsV2_datasourceUid",
+        "jsonData_tracesToLogsV2_tags",
+        "jsonData_tracesToLogsV2_spanStartTimeShift",
+        "jsonData_tracesToLogsV2_spanEndTimeShift",
+        "jsonData_tracesToLogsV2_filterByTraceID",
+        "jsonData_tracesToLogsV2_filterBySpanID",
+        "jsonData_tracesToLogsV2_query",
+        "jsonData_tracesToLogsV2_customQuery",
+        "jsonData_tracesToLogs_datasourceUid",
+        "jsonData_tracesToLogs_tags",
+        "jsonData_tracesToLogs_mappedTags",
+        "jsonData_tracesToLogs_mapTagNamesEnabled",
+        "jsonData_tracesToLogs_spanStartTimeShift",
+        "jsonData_tracesToLogs_spanEndTimeShift",
+        "jsonData_tracesToLogs_filterByTraceID",
+        "jsonData_tracesToLogs_filterBySpanID",
+        "jsonData_tracesToLogs_lokiSearch"
+      ],
+      "description": "`tracesToLogs` is the legacy shape of `tracesToLogsV2`."
+    }
+  ],
+  "instructions": [
+    {
+      "msg": "Authentication is basic auth (root basicAuth with basicAuthUser and secure basicAuthPassword), OAuth identity forwarding (jsonData.oauthPassThru), or none; use at most one of the first two. Basic auth also applies to gRPC streaming.",
+      "tags": ["llm", "auth"]
+    }
+  ]
+}

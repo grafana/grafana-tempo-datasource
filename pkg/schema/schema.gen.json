@@ -1,0 +1,493 @@
+{
+  "targetApiVersion": "v0alpha1",
+  "settings": {
+    "spec": {
+      "type": "object",
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "basicAuth": {
+          "description": "Enable HTTP Basic authentication. When enabled, the SDK populates `httpclient.Options.BasicAuth` from `basicAuthUser` / `secureJsonData.basicAuthPassword`.",
+          "type": "boolean",
+          "default": false
+        },
+        "basicAuthUser": {
+          "type": "string",
+          "x-dsconfig-depends-on": "plugin_sdk_settings.basicAuth == true",
+          "x-dsconfig-required-when": "plugin_sdk_settings.basicAuth == true"
+        },
+        "jsonData": {
+          "type": "object",
+          "properties": {
+            "enableSecureSocksProxy": {
+              "description": "Connect through the Grafana private data source connect proxy. Only shown when the proxy is enabled in Grafana.",
+              "type": "boolean",
+              "default": false
+            },
+            "httpHeaders": {
+              "description": "Additional HTTP headers sent with every request. Forwarded to the SDK as `httpclient.Options.Header`.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9-]*$"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                }
+              },
+              "x-dsconfig-depends-on": "plugin_sdk_settings.access != 'direct'"
+            },
+            "keepCookies": {
+              "description": "Cookies, by name, that the Grafana proxy should forward to the datasource. The Grafana proxy strips all cookies by default.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "x-dsconfig-depends-on": "plugin_sdk_settings.access == 'proxy'"
+            },
+            "nodeGraph": {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "description": "Show the node graph above the trace view.",
+                  "type": "boolean"
+                }
+              }
+            },
+            "oauthPassThru": {
+              "description": "Forward the signed-in user's upstream OAuth identity (access token) to the datasource.",
+              "type": "boolean",
+              "default": false,
+              "x-dsconfig-depends-on": "plugin_sdk_settings.access != 'direct'"
+            },
+            "search": {
+              "type": "object",
+              "properties": {
+                "filters": {
+                  "description": "Static TraceQL filters pre-set in the search editor.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "isCustomValue": {
+                        "type": "boolean"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "scope": {
+                        "type": "string",
+                        "enum": [
+                          "event",
+                          "instrumentation",
+                          "intrinsic",
+                          "link",
+                          "resource",
+                          "span",
+                          "unscoped"
+                        ]
+                      },
+                      "tag": {
+                        "type": "string"
+                      },
+                      "value": {},
+                      "valueType": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "hide": {
+                  "description": "Hide the Search tab in the query editor.",
+                  "type": "boolean"
+                }
+              }
+            },
+            "serverName": {
+              "description": "Server name used for TLS SNI / certificate verification. Forwarded to the SDK as `TLSOptions.ServerName`.",
+              "type": "string",
+              "x-dsconfig-depends-on": "plugin_sdk_settings.tlsAuth == true"
+            },
+            "serviceMap": {
+              "type": "object",
+              "properties": {
+                "datasourceUid": {
+                  "description": "UID of the Prometheus data source that holds the service graph metrics.",
+                  "type": "string"
+                }
+              }
+            },
+            "spanBar": {
+              "type": "object",
+              "properties": {
+                "tag": {
+                  "description": "Span attribute shown when type is `Tag`.",
+                  "type": "string"
+                },
+                "type": {
+                  "description": "Extra label on span bar rows.",
+                  "type": "string",
+                  "enum": [
+                    "None",
+                    "Duration",
+                    "Tag"
+                  ]
+                }
+              }
+            },
+            "streamingEnabled": {
+              "type": "object",
+              "properties": {
+                "metrics": {
+                  "description": "Stream metrics query results. Tempo 2.7.0+. Needs gRPC/HTTP2 end to end. Frontend-only.",
+                  "type": "boolean"
+                },
+                "search": {
+                  "description": "Stream search results. Tempo 2.2.0+. Needs gRPC/HTTP2 end to end. The backend reads this key.",
+                  "type": "boolean"
+                }
+              }
+            },
+            "tagLimit": {
+              "description": "Max tags and tag values shown in the query editor. Defaults to 5000. The UI currently stores the value as a numeric string (for example `\"1000\"`); a number is also accepted."
+            },
+            "timeRangeForTags": {
+              "description": "Only the most recent part of the selected time range is searched when loading tags and tag values. The UI offers 1800 (30 minutes), 10800 (3 hours), 86400 (24 hours), 259200 (3 days) and 604800 (7 days) seconds. Provisioning may set any number of seconds (for example `3600`) or a duration string (for example `\"3d\"`).",
+              "default": 1800
+            },
+            "timeout": {
+              "description": "HTTP request timeout in seconds. Maps to `TimeoutOptions.Timeout` in the plugin SDK HTTP client.",
+              "type": "number",
+              "x-dsconfig-depends-on": "plugin_sdk_settings.access != 'direct'"
+            },
+            "tlsAuth": {
+              "description": "Validate using TLS client authentication, in which the server authenticates the client",
+              "type": "boolean",
+              "default": false,
+              "x-dsconfig-depends-on": "plugin_sdk_settings.access != 'direct'"
+            },
+            "tlsAuthWithCACert": {
+              "description": "Add your own Certificate Authority (CA) certificate on top of one generated by the certificate authorities for additional security measures",
+              "type": "boolean",
+              "default": false,
+              "x-dsconfig-depends-on": "plugin_sdk_settings.access == 'proxy'"
+            },
+            "tlsSkipVerify": {
+              "description": "Skipping TLS certificate validation is not recommended unless absolutely necessary or for testing",
+              "type": "boolean",
+              "default": false,
+              "x-dsconfig-depends-on": "plugin_sdk_settings.access != 'direct'"
+            },
+            "traceQuery": {
+              "type": "object",
+              "properties": {
+                "spanEndTimeShift": {
+                  "description": "Shift the end of the span time range, for example `1h`.",
+                  "type": "string"
+                },
+                "spanStartTimeShift": {
+                  "description": "Shift the start of the span time range, for example `-1h`.",
+                  "type": "string"
+                },
+                "timeShiftEnabled": {
+                  "description": "Apply the span time shifts to TraceID queries.",
+                  "type": "boolean"
+                }
+              }
+            },
+            "tracesToLogs": {
+              "type": "object",
+              "properties": {
+                "datasourceUid": {
+                  "description": "UID of the logs data source. Legacy; use `tracesToLogsV2`.",
+                  "type": "string"
+                },
+                "filterBySpanID": {
+                  "type": "boolean"
+                },
+                "filterByTraceID": {
+                  "type": "boolean"
+                },
+                "lokiSearch": {
+                  "description": "Legacy option to search Loki for the trace ID.",
+                  "type": "boolean"
+                },
+                "mapTagNamesEnabled": {
+                  "description": "Use `mappedTags` to rename span attributes to log labels.",
+                  "type": "boolean"
+                },
+                "mappedTags": {
+                  "description": "Span attribute to log label mapping, used when `mapTagNamesEnabled` is true.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "spanEndTimeShift": {
+                  "description": "Shift the end of the span time range, for example `1h`.",
+                  "type": "string"
+                },
+                "spanStartTimeShift": {
+                  "description": "Shift the start of the span time range, for example `-1h`.",
+                  "type": "string"
+                },
+                "tags": {
+                  "description": "Span attribute names to map to log labels.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "tracesToLogsV2": {
+              "type": "object",
+              "properties": {
+                "customQuery": {
+                  "description": "Use `query` instead of the generated logs query.",
+                  "type": "boolean"
+                },
+                "datasourceUid": {
+                  "description": "UID of the logs data source.",
+                  "type": "string"
+                },
+                "filterBySpanID": {
+                  "description": "Add a span ID filter to the logs query.",
+                  "type": "boolean"
+                },
+                "filterByTraceID": {
+                  "description": "Add a trace ID filter to the logs query.",
+                  "type": "boolean"
+                },
+                "query": {
+                  "description": "Custom logs query. Used when `customQuery` is true.",
+                  "type": "string"
+                },
+                "spanEndTimeShift": {
+                  "description": "Shift the end of the span time range, for example `1h`.",
+                  "type": "string"
+                },
+                "spanStartTimeShift": {
+                  "description": "Shift the start of the span time range, for example `-1h`.",
+                  "type": "string"
+                },
+                "tags": {
+                  "description": "Span attributes mapped to log labels. `value` is the label name; empty means the same as `key`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "tracesToMetrics": {
+              "type": "object",
+              "properties": {
+                "datasourceUid": {
+                  "description": "UID of the metrics data source.",
+                  "type": "string"
+                },
+                "queries": {
+                  "description": "Metric queries linked from spans. Use `$__tags` to insert the mapped tags.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "query": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "spanEndTimeShift": {
+                  "description": "Shift the end of the span time range, for example `1h`.",
+                  "type": "string"
+                },
+                "spanStartTimeShift": {
+                  "description": "Shift the start of the span time range, for example `-1h`.",
+                  "type": "string"
+                },
+                "tags": {
+                  "description": "Span attributes mapped to metric labels. `value` is the label name; empty means the same as `key`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "tracesToProfiles": {
+              "type": "object",
+              "properties": {
+                "customQuery": {
+                  "description": "Use `query` instead of the generated profiles query.",
+                  "type": "boolean"
+                },
+                "datasourceUid": {
+                  "description": "UID of the profiles data source.",
+                  "type": "string"
+                },
+                "profileTypeId": {
+                  "description": "Profile type ID to query, for example `process_cpu:cpu:nanoseconds:cpu:nanoseconds`.",
+                  "type": "string"
+                },
+                "query": {
+                  "description": "Custom profiles query. Used when `customQuery` is true.",
+                  "type": "string"
+                },
+                "tags": {
+                  "description": "Span attributes mapped to profile labels. `value` is the label name; empty means the same as `key`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "url": {
+          "description": "Complete HTTP URL of the datasource (e.g. https://your-server:8080).",
+          "type": "string"
+        }
+      }
+    },
+    "secureValues": [
+      {
+        "key": "basicAuthPassword"
+      },
+      {
+        "key": "tlsCACert",
+        "description": "Your self-signed certificate"
+      },
+      {
+        "key": "tlsClientCert",
+        "description": "PEM-encoded client certificate used for mTLS. Forwarded to the SDK as `TLSOptions.ClientCertificate`."
+      },
+      {
+        "key": "tlsClientKey",
+        "description": "PEM-encoded private key paired with `tlsClientCert`. Forwarded to the SDK as `TLSOptions.ClientKey`."
+      }
+    ]
+  },
+  "settingsExamples": {
+    "examples": {
+      "": {
+        "summary": "Minimal configuration",
+        "description": "Connect to a Tempo instance with no authentication. Only the URL is required.",
+        "value": {
+          "apiVersion": "tempo.datasource.grafana.app/v0alpha1",
+          "kind": "DataSource",
+          "spec": {
+            "url": "http://localhost:3200"
+          }
+        }
+      },
+      "basicAuth": {
+        "summary": "Basic authentication",
+        "description": "Authenticate with a username and password. Basic auth also applies to gRPC streaming. Use at most one of basicAuth and oauthPassThru.",
+        "value": {
+          "apiVersion": "tempo.datasource.grafana.app/v0alpha1",
+          "kind": "DataSource",
+          "secure": {
+            "basicAuthPassword": {
+              "create": "REPLACE_WITH_PASSWORD"
+            }
+          },
+          "spec": {
+            "basicAuth": true,
+            "basicAuthUser": "tempo-user",
+            "url": "https://tempo.example.com"
+          }
+        }
+      },
+      "correlations": {
+        "summary": "Trace to logs, service graph and tag settings",
+        "description": "Link spans to a Loki data source with tracesToLogsV2, read service graph metrics from a Prometheus data source, enable the node graph and streaming search, and change how tags are loaded. timeRangeForTags is in seconds and tagLimit is the maximum number of tags and tag values.",
+        "value": {
+          "apiVersion": "tempo.datasource.grafana.app/v0alpha1",
+          "kind": "DataSource",
+          "spec": {
+            "jsonData": {
+              "nodeGraph": {
+                "enabled": true
+              },
+              "serviceMap": {
+                "datasourceUid": "prometheus-uid"
+              },
+              "streamingEnabled": {
+                "search": true
+              },
+              "tagLimit": 5000,
+              "timeRangeForTags": 86400,
+              "tracesToLogsV2": {
+                "customQuery": false,
+                "datasourceUid": "loki-uid",
+                "filterBySpanID": false,
+                "filterByTraceID": true,
+                "spanEndTimeShift": "1h",
+                "spanStartTimeShift": "-1h",
+                "tags": [
+                  {
+                    "key": "service.name",
+                    "value": "service"
+                  }
+                ]
+              }
+            },
+            "url": "http://localhost:3200"
+          }
+        }
+      }
+    }
+  }
+}
