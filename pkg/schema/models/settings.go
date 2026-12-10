@@ -1,22 +1,35 @@
 package models
 
+import "encoding/json"
+
 // Settings mirrors the plugin-specific jsonData keys for the schema conformance test.
 // Test-only; the backend reads jsonData loosely.
 type Settings struct {
-	EnableSecureSocksProxy bool             `json:"enableSecureSocksProxy"`
-	StreamingEnabled       StreamingEnabled `json:"streamingEnabled"`
-	TracesToLogsV2         TracesToLogsV2   `json:"tracesToLogsV2"`
-	TracesToLogs           TracesToLogs     `json:"tracesToLogs"`
-	TracesToMetrics        TracesToMetrics  `json:"tracesToMetrics"`
-	TracesToProfiles       TracesToProfiles `json:"tracesToProfiles"`
-	ServiceMap             ServiceMap       `json:"serviceMap"`
-	NodeGraph              NodeGraph        `json:"nodeGraph"`
-	Search                 Search           `json:"search"`
-	TraceQuery             TraceQuery       `json:"traceQuery"`
-	TimeRangeForTags       float64          `json:"timeRangeForTags"`
-	TagLimit               float64          `json:"tagLimit"`
-	SpanBar                SpanBar          `json:"spanBar"`
+	EnableSecureSocksProxy bool              `json:"enableSecureSocksProxy"`
+	StreamingEnabled       StreamingEnabled  `json:"streamingEnabled"`
+	TracesToLogsV2         TracesToLogsV2    `json:"tracesToLogsV2"`
+	TracesToLogs           TracesToLogs      `json:"tracesToLogs"`
+	TracesToMetrics        TracesToMetrics   `json:"tracesToMetrics"`
+	TracesToProfiles       TracesToProfiles  `json:"tracesToProfiles"`
+	ServiceMap             ServiceMap        `json:"serviceMap"`
+	NodeGraph              NodeGraph         `json:"nodeGraph"`
+	Search                 Search            `json:"search"`
+	TraceQuery             TraceQuery        `json:"traceQuery"`
+	TimeRangeForTags       SecondsOrDuration `json:"timeRangeForTags"`
+	TagLimit               float64           `json:"tagLimit"`
+	SpanBar                SpanBar           `json:"spanBar"`
 }
+
+// SecondsOrDuration holds a number of seconds or a duration string such as "3d".
+// It has its own MarshalJSON so the conformance test does not infer the JSON
+// type from the Go kind.
+type SecondsOrDuration struct {
+	Value any
+}
+
+func (s SecondsOrDuration) MarshalJSON() ([]byte, error) { return json.Marshal(s.Value) }
+
+func (s *SecondsOrDuration) UnmarshalJSON(b []byte) error { return json.Unmarshal(b, &s.Value) }
 
 type KeyValue struct {
 	Key   string `json:"key"`
