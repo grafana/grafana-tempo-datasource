@@ -8,8 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gogo/protobuf/proto"
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
 	"github.com/grafana/grafana-tempo-datasource/pkg/tempo/kinds/dataquery"
+	"github.com/grafana/tempo/v3/pkg/tempopb"
+	resourcev1 "github.com/grafana/tempo/v3/pkg/tempopb/resource/v1"
+	tracev1 "github.com/grafana/tempo/v3/pkg/tempopb/trace/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -418,4 +422,61 @@ func TestTempo(t *testing.T) {
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "invalid TraceQL", "Tempo's JSON error detail must be preserved (#203)")
 	})
+}
+
+func TestGetTraceExposesPruneStatus(t *testing.T) {
+	trace := &tempopb.Trace{ResourceSpans: []*tracev1.ResourceSpans{{
+		Resource: &resourcev1.Resource{},
+		ScopeSpans: []*tracev1.ScopeSpans{{Spans: []*tracev1.Span{{
+			TraceId: []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16},
+			SpanId:  []byte{1, 2, 3, 4, 5, 6, 7, 8},
+			Name:    "root",
+		}}}},
+	}}}
+
+	tests := []struct {
+		name   string
+		status tempopb.PruneStatus
+		want   string
+	}{
+		{"pruned on read", tempopb.PruneStatus_PRUNED_ON_READ, "PRUNED_ON_READ"},
+		{"pruned on write", tempopb.PruneStatus_PRUNED_ON_WRITE, "PRUNED_ON_WRITE"},
+		// Omitted so a missing key keeps meaning "unknown" for consumers.
+		{"not pruned", tempopb.PruneStatus_NOT_PRUNED, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			body, err := proto.Marshal(&tempopb.TraceByIDResponse{
+				Trace:       trace,
+				Status:      tempopb.PartialStatus_PARTIAL,
+				Message:     "pruned",
+				PruneStatus: tt.status,
+			})
+			require.NoError(t, err)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write(body)
+			}))
+			defer server.Close()
+
+			service := &DataSource{
+				info:   &DatasourceInfo{URL: server.URL, HTTPClient: server.Client()},
+				logger: backend.NewLoggerWith("logger", "tempo-test"),
+			}
+			res, err := service.getTrace(context.Background(),
+				backend.PluginContext{DataSourceInstanceSettings: &backend.DataSourceInstanceSettings{URL: server.URL}},
+				backend.DataQuery{JSON: []byte(`{"query": "abc123"}`)})
+			require.NoError(t, err)
+			require.Len(t, res.Frames, 1)
+			custom, ok := res.Frames[0].Meta.Custom.(map[string]interface{})
+			require.True(t, ok)
+
+			assert.Equal(t, true, custom["partial"])
+			assert.Equal(t, "pruned", custom["message"])
+			if tt.want == "" {
+				assert.NotContains(t, custom, "pruneStatus")
+			} else {
+				assert.Equal(t, tt.want, custom["pruneStatus"])
+			}
+		})
+	}
 }

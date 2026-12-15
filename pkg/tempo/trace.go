@@ -139,10 +139,16 @@ func (ds *DataSource) getTrace(ctx context.Context, pCtx backend.PluginContext, 
 			return nil, backend.DownstreamError(err)
 		}
 
-		frame.Meta.Custom = map[string]interface{}{
+		custom := map[string]interface{}{
 			"partial": tr.GetStatus() == tempopb.PartialStatus_PARTIAL,
 			"message": tr.GetMessage(),
 		}
+		// Absent when the trace was not pruned and when Tempo predates the field, so consumers must
+		// treat a missing value as "unknown", not "not pruned".
+		if tr.GetPruneStatus() != tempopb.PruneStatus_NOT_PRUNED {
+			custom["pruneStatus"] = tr.GetPruneStatus().String()
+		}
+		frame.Meta.Custom = custom
 	}
 
 	frame.RefID = refID
