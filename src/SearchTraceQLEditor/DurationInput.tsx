@@ -1,6 +1,4 @@
-import { css } from '@emotion/css';
-
-import { Select, Stack, Input, useStyles2 } from '@grafana/ui';
+import { Select, Stack, Input } from '@grafana/ui';
 
 import { type TraceqlFilter } from '../dataquery';
 
@@ -16,18 +14,7 @@ interface Props {
 // Support template variables (e.g., `$dur`, `$v_1`) and durations (e.g., `300µs`, `1.2ms`)
 const validationRegex = /^(\$\w+)|(\d+(?:\.\d)?\d*(?:us|µs|ns|ms|s|m|h))$/;
 
-const getStyles = () => ({
-  noBoxShadow: css({
-    boxShadow: 'none',
-    '*:focus': {
-      boxShadow: 'none',
-    },
-  }),
-});
-
 const DurationInput = ({ filter, operators, updateFilter }: Props) => {
-  const styles = useStyles2(getStyles);
-
   let invalid = false;
   if (typeof filter.value === 'string') {
     invalid = filter.value ? !validationRegex.test(filter.value.concat('')) : false;
@@ -36,7 +23,6 @@ const DurationInput = ({ filter, operators, updateFilter }: Props) => {
   return (
     <Stack gap={0}>
       <Select
-        className={styles.noBoxShadow}
         inputId={`${filter.id}-operator`}
         options={operators.map(operatorSelectableValue)}
         value={filter.operator}
@@ -49,7 +35,6 @@ const DurationInput = ({ filter, operators, updateFilter }: Props) => {
         width={8}
       />
       <Input
-        className={styles.noBoxShadow}
         value={filter.value}
         onChange={(v) => {
           updateFilter({ ...filter, value: v.currentTarget.value });
