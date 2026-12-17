@@ -3,10 +3,13 @@ package tempo
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"github.com/grafana/grafana-plugin-sdk-go/data"
 	"github.com/grafana/grafana-tempo-datasource/pkg/tempo/kinds/dataquery"
 	"github.com/grafana/tempo/v3/pkg/tempopb"
 	v1 "github.com/grafana/tempo/v3/pkg/tempopb/common/v1"
@@ -582,4 +585,80 @@ func TestTransformSpanSearchResponse_NoSpanAttributes(t *testing.T) {
 	assert.Equal(t, "test-span-id-2", frames[0].Fields[3].At(1))
 	assert.Equal(t, 3000.0, frames[0].Fields[6].At(0))
 	assert.Equal(t, 4000.0, frames[0].Fields[6].At(1))
+}
+
+func TestSearchFramesCarryMetrics(t *testing.T) {
+	pCtx := backend.PluginContext{DataSourceInstanceSettings: &backend.DataSourceInstanceSettings{UID: "u", Name: "n"}}
+	transforms := map[string]func(backend.PluginContext, *tempopb.SearchResponse) ([]*data.Frame, error){
+		"traces": transformTraceSearchResponse,
+		"spans":  transformSpanSearchResponse,
+	}
+	someTraces := []*tempopb.TraceSearchMetadata{{
+		TraceID:           "test-trace-id",
+		StartTimeUnixNano: 1000,
+		SpanSets:          []*tempopb.SpanSet{{Spans: []*tempopb.Span{{SpanID: "test-span-id", StartTimeUnixNano: 2000, DurationNanos: 3000}}}},
+	}}
+
+	for name, transform := range transforms {
+		for caseName, traces := range map[string][]*tempopb.TraceSearchMetadata{"some traces": someTraces, "zero traces": nil} {
+			t.Run(name+"/"+caseName, func(t *testing.T) {
+				resp := &tempopb.SearchResponse{Traces: traces, Metrics: &tempopb.SearchMetrics{CompletedJobs: 3, TotalJobs: 5}}
+				frames, err := transform(pCtx, resp)
+				require.NoError(t, err)
+				require.Len(t, frames, 1)
+				assert.Equal(t, len(traces), frames[0].Rows())
+
+				raw, err := json.Marshal(frames[0].Meta)
+				require.NoError(t, err)
+				var meta struct {
+					Custom struct {
+						Metrics struct {
+							CompletedJobs uint32 `json:"completedJobs"`
+							TotalJobs     uint32 `json:"totalJobs"`
+						} `json:"metrics"`
+					} `json:"custom"`
+				}
+				require.NoError(t, json.Unmarshal(raw, &meta))
+				assert.Equal(t, uint32(3), meta.Custom.Metrics.CompletedJobs)
+				assert.Equal(t, uint32(5), meta.Custom.Metrics.TotalJobs)
+			})
+		}
+
+		t.Run(name+"/no metrics", func(t *testing.T) {
+			frames, err := transform(pCtx, &tempopb.SearchResponse{Traces: someTraces})
+			require.NoError(t, err)
+			require.Len(t, frames, 1)
+			assert.Nil(t, frames[0].Meta.Custom)
+		})
+	}
+}
+
+func TestSearchMetricsSurviveArrowEncoding(t *testing.T) {
+	// Tempo's /api/search JSON, as jsonpb writes it: uint64 fields are strings.
+	body := `{"traces":[],"metrics":{"inspectedBytes":"1024","completedJobs":3,"totalJobs":5}}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(body))
+	}))
+	defer server.Close()
+
+	service := &DataSource{
+		info:   &DatasourceInfo{URL: server.URL, HTTPClient: server.Client()},
+		logger: backend.NewLoggerWith("logger", "tempo-test"),
+	}
+	pCtx := backend.PluginContext{DataSourceInstanceSettings: &backend.DataSourceInstanceSettings{URL: server.URL}}
+	res, err := service.Search(context.Background(), pCtx, backend.DataQuery{
+		JSON:      []byte(`{"query": "{}"}`),
+		TimeRange: backend.TimeRange{From: time.Unix(1000, 0), To: time.Unix(2000, 0)},
+	})
+	require.NoError(t, err)
+
+	encoded, err := res.Frames.MarshalArrow()
+	require.NoError(t, err)
+	frames, err := data.UnmarshalArrowFrames(encoded)
+	require.NoError(t, err)
+	require.Len(t, frames, 1)
+
+	raw, err := json.Marshal(frames[0].Meta.Custom)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"metrics": {"inspectedBytes": 1024, "completedJobs": 3, "totalJobs": 5}}`, string(raw))
 }
