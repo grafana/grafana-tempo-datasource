@@ -24,6 +24,18 @@ This plugin is bundled with Grafana — no installation is required for standard
 For detailed setup instructions, see the
 [Tempo data source documentation](https://grafana.com/docs/grafana/latest/datasources/tempo/).
 
+### Focus the service graph on one service
+
+In **Explore**, select **Service Graph**, enter an exact name in **Focus service**, and press Enter.
+Use `namespace/service` when the graph includes service namespaces.
+The graph shows all upstream callers and downstream dependencies of that service.
+The table shows its operations.
+
+For example, if both `checkout` and `reports` call the same database,
+focusing on `checkout` keeps the database and excludes `reports` unless one service calls the other, directly or indirectly.
+Label filters still limit the edges returned by Prometheus.
+Clear **Focus service** and run the query again to see the whole filtered graph.
+
 ### Custom Grafana distributions
 
 If you are building a custom Grafana binary or distribution that excludes bundled plugins,

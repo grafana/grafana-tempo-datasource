@@ -101,11 +101,13 @@ test.describe('Query editor', () => {
     test('Service Graph mode shows the Service Graph editor', async ({ page }) => {
       await switchQueryType(page, 'Service Graph');
       const queryRow = getQueryEditorRow(page, 'A');
-      // Service Graph mode replaces the search filters with a service-name
-      // textbox and (optionally) a Prometheus query-builder row. Asserting on
-      // the radio selection alone is enough to know the editor remounted —
-      // the visible search filters from the Search panel must be gone.
       await expect(queryRow.getByText('Service Name', { exact: true })).toHaveCount(0);
+      const focus = queryRow.getByRole('textbox', { name: 'Focus service' });
+      await expect(focus).toBeEmpty();
+      await focus.fill('checkout');
+      await expect(focus).toHaveValue('checkout');
+      await focus.clear();
+      await expect(focus).toBeEmpty();
     });
 
     test('Import trace opens the upload modal', async ({ page }) => {

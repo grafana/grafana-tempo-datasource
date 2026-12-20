@@ -1,6 +1,6 @@
-import { dateTime, createDataFrame, FieldType } from '@grafana/data';
+import { dateTime, createDataFrame, FieldType, getDefaultTimeRange } from '@grafana/data';
 
-import { mapPromMetricsToServiceMap } from './graphTransform';
+import { mapPromMetricsToServiceMap, totalsMetric } from './graphTransform';
 
 it('assigns correct field type even if values are numbers', async () => {
   const range = {
@@ -47,6 +47,58 @@ it('do not fail on response with empty list', async () => {
 });
 
 describe('mapPromMetricsToServiceMap', () => {
+  it('follows callers and dependencies separately, including cycles but excluding side branches', () => {
+    const requests = createDataFrame({
+      refId: totalsMetric,
+      fields: [
+        { name: 'client', values: ['web', 'api', 'shop', 'pay', 'db', 'api', 'batch', 'other'] },
+        { name: 'server', values: ['api', 'shop', 'pay', 'db', 'pay', 'ads', 'db', 'cache'] },
+        { name: `Value #${totalsMetric}`, values: [1, 2, 3, 4, 5, 6, 7, 8] },
+      ],
+    });
+
+    const { nodes, edges } = mapPromMetricsToServiceMap([{ data: [requests] }], getDefaultTimeRange(), 'shop');
+
+    expect(edges.fields[0].values).toEqual(['web_api', 'api_shop', 'shop_pay', 'pay_db', 'db_pay']);
+    expect(nodes.fields[0].values).toEqual(['api', 'web', 'shop', 'pay', 'db']);
+    // The batch job's requests to db are outside this service's call chain.
+    expect(nodes.fields.find((f) => f.name === 'secondarystat')?.values).toEqual([1, NaN, 2, 8, 4]);
+  });
+
+  it('keeps namespaces distinct and preserves latency, failures and instrumentation', () => {
+    const totals = createDataFrame({
+      refId: totalsMetric,
+      fields: [
+        { name: 'client', values: ['app', 'lb', 'lb'] },
+        { name: 'client_service_namespace', values: ['ns1', 'ns2', 'ns2'] },
+        { name: 'server', values: ['db', 'app', 'app'] },
+        { name: 'server_service_namespace', values: ['ns3', 'ns1', 'other'] },
+        { name: `Value #${totalsMetric}`, values: [10, 20, 30] },
+      ],
+    });
+    const { nodes, edges } = mapPromMetricsToServiceMap(
+      [{ data: [totals, secondsPromMetric(true), failedPromMetric(true), secondsLabelsPromMetric(true)] }],
+      getDefaultTimeRange(),
+      'ns1/app'
+    );
+
+    expect(edges.fields[0].values).toEqual(['ns1/app_ns3/db', 'ns2/lb_ns1/app']);
+    expect(nodes.fields[0].values).toEqual(['ns3/db', 'ns1/app', 'ns2/lb']);
+    expect(nodes.fields.find((f) => f.name === 'mainstat')?.values[0]).toBe(1000);
+    expect(nodes.fields.find((f) => f.name === 'arc__failed')?.values[0]).toBe(0.2);
+    expect(nodes.fields.find((f) => f.name === 'isinstrumented')?.values).toEqual([true, false, true]);
+  });
+
+  it('returns an empty graph when the focus service is missing', () => {
+    const { nodes, edges } = mapPromMetricsToServiceMap(
+      [{ data: [totalsPromMetric()] }],
+      getDefaultTimeRange(),
+      'absent'
+    );
+    expect(nodes.length).toBe(0);
+    expect(edges.length).toBe(0);
+  });
+
   it('transforms prom metrics to service graph', async () => {
     const range = {
       from: dateTime('2000-01-01T00:00:00'),

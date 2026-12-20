@@ -1,9 +1,9 @@
 import { css } from '@emotion/css';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import useAsync from 'react-use/lib/useAsync';
 
 import { type GrafanaTheme2 } from '@grafana/data';
-import { Alert, InlineField, InlineFieldRow, TextLink, useStyles2 } from '@grafana/ui';
+import { Alert, InlineField, InlineFieldRow, Input, TextLink, useStyles2 } from '@grafana/ui';
 
 import { AdHocFilter } from './_importedDependencies/components/AdHocFilter/AdHocFilter';
 import { type AdHocVariableFilter } from './_importedDependencies/components/AdHocFilter/types';
@@ -15,12 +15,15 @@ export function ServiceGraphSection({
   graphDatasourceUid,
   query,
   onChange,
+  onRunQuery,
 }: {
   graphDatasourceUid?: string;
   query: TempoQuery;
   onChange: (value: TempoQuery) => void;
+  onRunQuery: () => void;
 }) {
   const styles = useStyles2(getStyles);
+  const focusId = useId();
   const dsState = useAsync(() => getDS(graphDatasourceUid), [graphDatasourceUid]);
 
   // Check if service graph metrics are being collected. If not, displays a warning
@@ -74,7 +77,30 @@ export function ServiceGraphSection({
   return (
     <div>
       <InlineFieldRow>
-        <InlineField label="Filter" labelWidth={14} grow>
+        <InlineField
+          label="Focus service"
+          labelWidth={16}
+          grow
+          tooltip="Show all callers and dependencies of this service within the filtered graph. The table shows operations for the selected service."
+        >
+          <Input
+            id={focusId}
+            placeholder={
+              query.serviceMapIncludeNamespace ? 'namespace/service (optional)' : 'Exact service name (optional)'
+            }
+            value={query.serviceMapFocus ?? ''}
+            onChange={(event) => onChange({ ...query, serviceMapFocus: event.currentTarget.value || undefined })}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                onRunQuery();
+              }
+            }}
+            spellCheck={false}
+          />
+        </InlineField>
+      </InlineFieldRow>
+      <InlineFieldRow>
+        <InlineField label="Filter" labelWidth={16} grow>
           <AdHocFilter
             datasource={{ uid: graphDatasourceUid }}
             filters={filters}

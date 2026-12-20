@@ -514,6 +514,67 @@ describe('Tempo data source', () => {
 });
 
 describe('Tempo service graph view', () => {
+  it('applies focus to the active graph and its span metrics without limiting the graph to one hop', async () => {
+    const ds = createTempoDatasource(
+      { replace: (value) => (value === '$target' ? 'db' : (value ?? '')) },
+      { jsonData: { serviceMap: { datasourceUid: 'prom' } } }
+    );
+    const prom = prometheusMock();
+    setDataSourceSrv(dataSourceSrvWithPrometheus(prom));
+    const response = await lastValueFrom(
+      ds.query({
+        targets: [
+          { refId: 'A', queryType: 'serviceMap', hide: true, serviceMapFocus: 'missing' },
+          { refId: 'B', queryType: 'serviceMap', serviceMapFocus: '$target', serviceMapQuery: '{cluster="prod"}' },
+        ],
+        range: getDefaultTimeRange(),
+        app: CoreApp.Explore,
+      } as DataQueryRequest<TempoQuery>)
+    );
+
+    const requests = jest.mocked(prom.query).mock.calls;
+    expect(requests[0][0].targets[0]).toMatchObject({
+      expr: 'sum by (client, server) (rate(traces_service_graph_request_server_seconds_sum{cluster="prod"}[$__range]))',
+    });
+    expect(requests[1][0].targets[0]).toMatchObject({
+      expr: 'topk(5, sum(rate(traces_spanmetrics_calls_total{cluster="prod",service="db",span_kind="SPAN_KIND_SERVER"}[$__range])) by (span_name))',
+    });
+    expect(response.data[0].refId).toBe('B');
+    expect(response.data[1].fields[0].values).toEqual(['app_db', 'lb_app']);
+  });
+
+  it('skips span metrics when no service matches the focus', async () => {
+    const ds = createTempoDatasource(undefined, { jsonData: { serviceMap: { datasourceUid: 'prom' } } });
+    const prom = prometheusMock();
+    setDataSourceSrv(dataSourceSrvWithPrometheus(prom));
+    const response = await lastValueFrom(
+      ds.query({
+        targets: [{ refId: 'A', queryType: 'serviceMap', serviceMapFocus: 'absent' }],
+        range: getDefaultTimeRange(),
+      } as DataQueryRequest<TempoQuery>)
+    );
+    expect(prom.query).toHaveBeenCalledTimes(1);
+    expect(response.data.map((frame) => frame.length)).toEqual([0, 0]);
+  });
+
+  it('quotes a namespaced focus in each alternative of a span metrics query', () => {
+    const request = {
+      targets: [
+        {
+          queryType: 'serviceMap',
+          serviceMapFocus: 'prod/api$&"v1',
+          serviceMapIncludeNamespace: true,
+          serviceMapQuery: ['{cluster="east"}', '{cluster="west"}'],
+        },
+      ],
+    } as DataQueryRequest<TempoQuery>;
+
+    expect(buildExpr({ expr: 'calls{}', params: [] }, '', request)).toBe(
+      'calls{cluster="east",service_namespace="prod",service="api$&\\"v1"} OR ' +
+        'calls{cluster="west",service_namespace="prod",service="api$&\\"v1"}'
+    );
+  });
+
   it('runs service graph queries', async () => {
     const ds = new TempoDatasource({
       ...defaultSettings,
