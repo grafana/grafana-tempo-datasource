@@ -227,6 +227,7 @@ class TempoQueryFieldComponent extends PureComponent<Props, State> {
         {query.queryType === 'serviceMap' && (
           <ServiceGraphSection
             graphDatasourceUid={graphDatasourceUid}
+            data={this.props.data}
             query={query}
             onChange={onChange}
             onRunQuery={this.props.onRunQuery}

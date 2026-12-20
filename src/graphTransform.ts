@@ -59,9 +59,11 @@ export function mapPromMetricsToServiceMap(
   focus?: string
 ): { nodes: DataFrame; edges: DataFrame } {
   const frames = getMetricFrames(responses);
-  const includeEdge = focus
+  const selection = focus
     ? callChainFilter(focus, [frames[totalsMetric], frames[secondsMetric], frames[failedMetric]])
     : undefined;
+
+  const includeEdge = selection?.includeEdge;
 
   // First just collect data from the metrics into a map with nodes and edges as keys
   const nodesMap: Record<string, NodeObject> = {};
@@ -75,7 +77,12 @@ export function mapPromMetricsToServiceMap(
   collectIsInstrumented(frames[`${secondsMetric}_labels`], nodesMap);
   collectIsInstrumented(frames[`${failedMetric}_labels`], nodesMap);
 
-  return convertToDataFrames(nodesMap, edgesMap, range);
+  const result = convertToDataFrames(nodesMap, edgesMap, range);
+  if (selection) {
+    // Keep the other services selectable after focusing, even if the result is empty.
+    result.nodes.meta = { ...result.nodes.meta, custom: { serviceNames: selection.serviceNames } };
+  }
+  return result;
 }
 
 function createServiceMapDataFrames() {
@@ -191,7 +198,7 @@ function nodeId(name: string, namespace?: string) {
 
 type EdgeFilter = (client: string, server: string) => boolean;
 
-function callChainFilter(focus: string, frames: DataFrameView[]): EdgeFilter {
+function callChainFilter(focus: string, frames: DataFrameView[]) {
   const callers = new Map<string, Set<string>>();
   const dependencies = new Map<string, Set<string>>();
   for (const frame of frames) {
@@ -222,7 +229,8 @@ function callChainFilter(focus: string, frames: DataFrameView[]): EdgeFilter {
   // pull in its other callers. Filter before aggregating their traffic into nodes.
   const upstream = reachable(callers);
   const downstream = reachable(dependencies);
-  return (client, server) => upstream.has(server) || downstream.has(client);
+  const includeEdge: EdgeFilter = (client, server) => upstream.has(server) || downstream.has(client);
+  return { includeEdge, serviceNames: Array.from(new Set([...callers.keys(), ...dependencies.keys()])) };
 }
 
 /**

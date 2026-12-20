@@ -61,6 +61,7 @@ describe('mapPromMetricsToServiceMap', () => {
 
     expect(edges.fields[0].values).toEqual(['web_api', 'api_shop', 'shop_pay', 'pay_db', 'db_pay']);
     expect(nodes.fields[0].values).toEqual(['api', 'web', 'shop', 'pay', 'db']);
+    expect(nodes.meta?.custom?.serviceNames).toEqual(expect.arrayContaining(['batch', 'ads', 'web', 'shop', 'cache']));
     // The batch job's requests to db are outside this service's call chain.
     expect(nodes.fields.find((f) => f.name === 'secondarystat')?.values).toEqual([1, NaN, 2, 8, 4]);
   });
@@ -84,6 +85,7 @@ describe('mapPromMetricsToServiceMap', () => {
 
     expect(edges.fields[0].values).toEqual(['ns1/app_ns3/db', 'ns2/lb_ns1/app']);
     expect(nodes.fields[0].values).toEqual(['ns3/db', 'ns1/app', 'ns2/lb']);
+    expect(nodes.meta?.custom?.serviceNames).toContain('other/app');
     expect(nodes.fields.find((f) => f.name === 'mainstat')?.values[0]).toBe(1000);
     expect(nodes.fields.find((f) => f.name === 'arc__failed')?.values[0]).toBe(0.2);
     expect(nodes.fields.find((f) => f.name === 'isinstrumented')?.values).toEqual([true, false, true]);
@@ -97,6 +99,7 @@ describe('mapPromMetricsToServiceMap', () => {
     );
     expect(nodes.length).toBe(0);
     expect(edges.length).toBe(0);
+    expect(nodes.meta?.custom?.serviceNames).toEqual(expect.arrayContaining(['lb', 'app', 'db']));
   });
 
   it('transforms prom metrics to service graph', async () => {

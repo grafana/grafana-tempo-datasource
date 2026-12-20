@@ -535,15 +535,24 @@ export class TempoDatasource extends DataSourceWithBackend<TempoQuery, TempoJson
 
       const { datasourceUid } = this.serviceMap;
 
-      const target = this.applyVariables(targets.serviceMap[0], options.scopedVars);
-      const request = { ...options, targets: [target] };
-      const useNativeHistogram = target.serviceMapUseNativeHistograms;
+      const target = targets.serviceMap[0];
+      let request = options;
+      // Only resolve the new field. Existing graph filters are interpolated by Prometheus.
+      if (target.serviceMapFocus || options.targets[0].serviceMapFocus) {
+        const serviceMapFocus =
+          target.serviceMapFocus && this.templateSrv.replace(target.serviceMapFocus, options.scopedVars).trim();
+        request = { ...options, targets: [{ ...target, serviceMapFocus }] };
+      }
+
+      // if the query contains the serviceMapUseNativeHistograms flag,
+      // then use the native histograms
+      const useNativeHistogram = request.targets[0].serviceMapUseNativeHistograms;
 
       const tempoDsUid = this.uid;
       subQueries.push(
         serviceMapQuery(request, datasourceUid, tempoDsUid, useNativeHistogram).pipe(
           concatMap((result) => {
-            if (target.serviceMapFocus && result.nodes.length === 0) {
+            if (request.targets[0].serviceMapFocus && result.nodes.length === 0) {
               return of({ data: [result.nodes, result.edges], state: LoadingState.Done });
             }
             return rateQuery(request, result, datasourceUid).pipe(
@@ -587,9 +596,6 @@ export class TempoDatasource extends DataSourceWithBackend<TempoQuery, TempoJson
 
     if (query.filters) {
       expandedQuery.filters = interpolateFilters(query.filters, scopedVars);
-    }
-    if (query.serviceMapFocus) {
-      expandedQuery.serviceMapFocus = this.templateSrv.replace(query.serviceMapFocus, scopedVars).trim();
     }
 
     return {
@@ -969,8 +975,7 @@ function serviceMapQuery(
         throw new Error(getErrorMessage(errorRes.error?.message));
       }
 
-      const { serviceMapFocus, serviceMapIncludeNamespace, refId } = request.targets[0];
-      const { nodes, edges } = mapPromMetricsToServiceMap(responses, request.range, serviceMapFocus);
+      const { nodes, edges } = mapPromMetricsToServiceMap(responses, request.range, request.targets[0].serviceMapFocus);
       if (nodes.fields.length > 0 && edges.fields.length > 0) {
         const nodeLength = nodes.fields[0].values.length;
         const edgeLength = edges.fields[0].values.length;
@@ -983,6 +988,9 @@ function serviceMapQuery(
         });
       }
 
+      // No handling of multiple targets assume just one. NodeGraph does not support it anyway, but still should be
+      // fixed at some point.
+      const { serviceMapIncludeNamespace, refId } = request.targets[0];
       nodes.refId = refId;
       edges.refId = refId;
 
@@ -1411,6 +1419,8 @@ export function makePromServiceMapRequest(
           {
             format: 'table',
             refId: metric,
+            // options.targets[0] is not correct here, but not sure what should happen if you have multiple queries for
+            // service map at the same time anyway
             expr: sumSubExprs.join(' OR '),
             instant: true,
           },
@@ -1640,17 +1650,7 @@ export function buildExpr(
   extraParams: string,
   request: DataQueryRequest<TempoQuery>
 ): string {
-  const { serviceMapQuery = '', serviceMapFocus, serviceMapIncludeNamespace } = request.targets[0] ?? {};
-  // Only scope the span metrics table. Applying this matcher to graph edges would lose the other hops.
-  const focusParams: string[] = [];
-  if (serviceMapFocus) {
-    const separator = serviceMapIncludeNamespace ? serviceMapFocus.indexOf('/') : -1;
-    if (separator > 0) {
-      focusParams.push(`service_namespace=${JSON.stringify(serviceMapFocus.slice(0, separator))}`);
-    }
-    const service = separator > 0 ? serviceMapFocus.slice(separator + 1) : serviceMapFocus;
-    focusParams.push(`service=${JSON.stringify(service)}`);
-  }
+  let serviceMapQuery = request.targets[0]?.serviceMapQuery ?? '';
   const serviceMapQueries = Array.isArray(serviceMapQuery) ? serviceMapQuery : [serviceMapQuery];
   const metricParamsArray = serviceMapQueries.map((query) => {
     // remove surrounding curly braces from serviceMapQuery
@@ -1665,13 +1665,29 @@ export function buildExpr(
       .replaceAll('server_', '')
       .replace('client', 'service') // client="fooservice" -> service="fooservice"
       .replace('server', 'service');
-    const params = metric.params.concat(query, focusParams);
-    if (!query.includes('span_name')) {
-      params.push(extraParams);
-    }
-    return params.filter(Boolean);
+    return query.includes('span_name')
+      ? metric.params.concat(query)
+      : metric.params
+          .concat(query)
+          .concat(extraParams)
+          .filter((item: string) => item);
   });
-  const exprs = metricParamsArray.map((params) => metric.expr.replace('{}', () => '{' + params.join(',') + '}'));
+  const { serviceMapFocus, serviceMapIncludeNamespace } = request.targets[0] ?? {};
+  if (serviceMapFocus) {
+    // Escape literal $ in the new label values for the replacement string below.
+    const quote = (value: string) => JSON.stringify(value).replaceAll('$', () => '$$');
+    const separator = serviceMapIncludeNamespace ? serviceMapFocus.indexOf('/') : -1;
+    const service = separator > 0 ? serviceMapFocus.slice(separator + 1) : serviceMapFocus;
+    const matchers = [`service=${quote(service)}`];
+    if (separator > 0) {
+      matchers.unshift(`service_namespace=${quote(serviceMapFocus.slice(0, separator))}`);
+    }
+    // The operations table reads the span name from the end of the selector in the refId.
+    for (const params of metricParamsArray) {
+      params.unshift(...matchers);
+    }
+  }
+  const exprs = metricParamsArray.map((params) => metric.expr.replace('{}', '{' + params.join(',') + '}'));
   const expr = exprs.join(' OR ');
   if (metric.topk) {
     return `topk(${metric.topk}, ${expr})`;
