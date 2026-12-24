@@ -535,20 +535,30 @@ export class TempoDatasource extends DataSourceWithBackend<TempoQuery, TempoJson
 
       const { datasourceUid } = this.serviceMap;
 
+      const target = targets.serviceMap[0];
+      let request = options;
+      // Only resolve the new field. Existing graph filters are interpolated by Prometheus.
+      if (target.serviceMapFocus || options.targets[0].serviceMapFocus) {
+        const serviceMapFocus =
+          target.serviceMapFocus && this.templateSrv.replace(target.serviceMapFocus, options.scopedVars).trim();
+        request = { ...options, targets: [{ ...target, serviceMapFocus }] };
+      }
+
       // if the query contains the serviceMapUseNativeHistograms flag,
       // then use the native histograms
-      const useNativeHistogram = options.targets[0].serviceMapUseNativeHistograms;
+      const useNativeHistogram = request.targets[0].serviceMapUseNativeHistograms;
 
       const tempoDsUid = this.uid;
       subQueries.push(
-        serviceMapQuery(options, datasourceUid, tempoDsUid, useNativeHistogram).pipe(
-          concatMap((result) =>
-            rateQuery(options, result, datasourceUid).pipe(
-              concatMap((result) =>
-                errorAndDurationQuery(options, result, datasourceUid, tempoDsUid, useNativeHistogram)
-              )
-            )
-          )
+        serviceMapQuery(request, datasourceUid, tempoDsUid, useNativeHistogram).pipe(
+          concatMap((result) => {
+            if (request.targets[0].serviceMapFocus && result.nodes.length === 0) {
+              return of({ data: [result.nodes, result.edges], state: LoadingState.Done });
+            }
+            return rateQuery(request, result, datasourceUid).pipe(
+              concatMap((rates) => errorAndDurationQuery(request, rates, datasourceUid, tempoDsUid, useNativeHistogram))
+            );
+          })
         )
       );
     }
@@ -965,7 +975,7 @@ function serviceMapQuery(
         throw new Error(getErrorMessage(errorRes.error?.message));
       }
 
-      const { nodes, edges } = mapPromMetricsToServiceMap(responses, request.range);
+      const { nodes, edges } = mapPromMetricsToServiceMap(responses, request.range, request.targets[0].serviceMapFocus);
       if (nodes.fields.length > 0 && edges.fields.length > 0) {
         const nodeLength = nodes.fields[0].values.length;
         const edgeLength = edges.fields[0].values.length;
@@ -1662,6 +1672,21 @@ export function buildExpr(
           .concat(extraParams)
           .filter((item: string) => item);
   });
+  const { serviceMapFocus, serviceMapIncludeNamespace } = request.targets[0] ?? {};
+  if (serviceMapFocus) {
+    // Escape literal $ in the new label values for the replacement string below.
+    const quote = (value: string) => JSON.stringify(value).replaceAll('$', () => '$$');
+    const separator = serviceMapIncludeNamespace ? serviceMapFocus.indexOf('/') : -1;
+    const service = separator > 0 ? serviceMapFocus.slice(separator + 1) : serviceMapFocus;
+    const matchers = [`service=${quote(service)}`];
+    if (separator > 0) {
+      matchers.unshift(`service_namespace=${quote(serviceMapFocus.slice(0, separator))}`);
+    }
+    // The operations table reads the span name from the end of the selector in the refId.
+    for (const params of metricParamsArray) {
+      params.unshift(...matchers);
+    }
+  }
   const exprs = metricParamsArray.map((params) => metric.expr.replace('{}', '{' + params.join(',') + '}'));
   const expr = exprs.join(' OR ');
   if (metric.topk) {

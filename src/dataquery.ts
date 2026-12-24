@@ -50,6 +50,8 @@ export interface TempoQuery extends common.DataQuery {
    * @deprecated Logfmt query to filter traces by their tags. Example: http.status_code=200 error=true
    */
   search?: string;
+  /** Node ID to focus on, including the namespace when enabled. */
+  serviceMapFocus?: string;
   /**
    * Use service.namespace in addition to service.name to uniquely identify a service.
    */

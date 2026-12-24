@@ -51,26 +51,38 @@ export const serviceMapMetrics = [
  * Map response from multiple prometheus metrics into a node graph data frames with nodes and edges.
  * @param responses
  * @param range
+ * @param focus Optional node ID whose callers and dependencies should be shown.
  */
 export function mapPromMetricsToServiceMap(
   responses: DataQueryResponse[],
-  range: TimeRange
+  range: TimeRange,
+  focus?: string
 ): { nodes: DataFrame; edges: DataFrame } {
   const frames = getMetricFrames(responses);
+  const selection = focus
+    ? callChainFilter(focus, [frames[totalsMetric], frames[secondsMetric], frames[failedMetric]])
+    : undefined;
+
+  const includeEdge = selection?.includeEdge;
 
   // First just collect data from the metrics into a map with nodes and edges as keys
   const nodesMap: Record<string, NodeObject> = {};
   const edgesMap: Record<string, EdgeObject> = {};
   // At this moment we don't have any error/success or other counts so we just use these 2
-  collectMetricData(frames[totalsMetric], 'total', totalsMetric, nodesMap, edgesMap);
-  collectMetricData(frames[secondsMetric], 'seconds', secondsMetric, nodesMap, edgesMap);
-  collectMetricData(frames[failedMetric], 'failed', failedMetric, nodesMap, edgesMap);
+  collectMetricData(frames[totalsMetric], 'total', totalsMetric, nodesMap, edgesMap, includeEdge);
+  collectMetricData(frames[secondsMetric], 'seconds', secondsMetric, nodesMap, edgesMap, includeEdge);
+  collectMetricData(frames[failedMetric], 'failed', failedMetric, nodesMap, edgesMap, includeEdge);
 
   collectIsInstrumented(frames[`${totalsMetric}_labels`], nodesMap);
   collectIsInstrumented(frames[`${secondsMetric}_labels`], nodesMap);
   collectIsInstrumented(frames[`${failedMetric}_labels`], nodesMap);
 
-  return convertToDataFrames(nodesMap, edgesMap, range);
+  const result = convertToDataFrames(nodesMap, edgesMap, range);
+  if (selection) {
+    // Keep the other services selectable after focusing, even if the result is empty.
+    result.nodes.meta = { ...result.nodes.meta, custom: { serviceNames: selection.serviceNames } };
+  }
+  return result;
 }
 
 function createServiceMapDataFrames() {
@@ -180,6 +192,47 @@ enum AdditionalEdgeFields {
   targetNamespace = 'targetNamespace',
 }
 
+function nodeId(name: string, namespace?: string) {
+  return namespace ? `${namespace}/${name}` : name;
+}
+
+type EdgeFilter = (client: string, server: string) => boolean;
+
+function callChainFilter(focus: string, frames: DataFrameView[]) {
+  const callers = new Map<string, Set<string>>();
+  const dependencies = new Map<string, Set<string>>();
+  for (const frame of frames) {
+    if (!frame) {
+      continue;
+    }
+    for (let i = 0; i < frame.length; i++) {
+      const row = frame.get(i);
+      const client = nodeId(row.client, row.client_service_namespace);
+      const server = nodeId(row.server, row.server_service_namespace);
+      callers.set(server, (callers.get(server) ?? new Set()).add(client));
+      dependencies.set(client, (dependencies.get(client) ?? new Set()).add(server));
+    }
+  }
+
+  function reachable(neighbors: Map<string, Set<string>>) {
+    const seen = new Set([focus]);
+    // Set iteration visits newly added nodes and skips repeats, including cycles.
+    for (const id of seen) {
+      for (const neighbor of neighbors.get(id) ?? []) {
+        seen.add(neighbor);
+      }
+    }
+    return seen;
+  }
+
+  // Keep each walk directed. Switching direction at a shared dependency would
+  // pull in its other callers. Filter before aggregating their traffic into nodes.
+  const upstream = reachable(callers);
+  const downstream = reachable(dependencies);
+  const includeEdge: EdgeFilter = (client, server) => upstream.has(server) || downstream.has(client);
+  return { includeEdge, serviceNames: Array.from(new Set([...callers.keys(), ...dependencies.keys()])) };
+}
+
 /**
  * Collect data from a metric into a map of nodes and edges. The metric data is modeled as counts of metric per edge
  * which is a pair of client-server nodes. This means we convert each row of the metric 1-1 to edges and than we assign
@@ -190,13 +243,15 @@ enum AdditionalEdgeFields {
  * @param metric
  * @param nodesMap
  * @param edgesMap
+ * @param includeEdge
  */
 function collectMetricData(
   frame: DataFrameView | undefined,
   stat: keyof ServiceMapStatistics,
   metric: string,
   nodesMap: Record<string, NodeObject>,
-  edgesMap: Record<string, EdgeObject>
+  edgesMap: Record<string, EdgeObject>,
+  includeEdge?: EdgeFilter
 ) {
   if (!frame) {
     return;
@@ -208,8 +263,11 @@ function collectMetricData(
 
   for (let i = 0; i < frame.length; i++) {
     const row = frame.get(i);
-    const serverId = row.server_service_namespace ? `${row.server_service_namespace}/${row.server}` : row.server;
-    const clientId = row.client_service_namespace ? `${row.client_service_namespace}/${row.client}` : row.client;
+    const serverId = nodeId(row.server, row.server_service_namespace);
+    const clientId = nodeId(row.client, row.client_service_namespace);
+    if (includeEdge && !includeEdge(clientId, serverId)) {
+      continue;
+    }
 
     const edgeId = `${clientId}_${serverId}`;
 
@@ -262,7 +320,7 @@ function collectIsInstrumented(frame: DataFrameView | undefined, nodesMap: Recor
 
   for (let i = 0; i < frame.length; i++) {
     const row = frame.get(i);
-    const serverId = row.server_service_namespace ? `${row.server_service_namespace}/${row.server}` : row.server;
+    const serverId = nodeId(row.server, row.server_service_namespace);
 
     if (nodesMap[serverId] && nodesMap[serverId].isInstrumented !== true) {
       nodesMap[serverId].isInstrumented = row.connection_type === '' || row.connection_type === 'messaging_system';

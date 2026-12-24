@@ -1,9 +1,9 @@
 import { css } from '@emotion/css';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import useAsync from 'react-use/lib/useAsync';
 
-import { type GrafanaTheme2 } from '@grafana/data';
-import { Alert, InlineField, InlineFieldRow, TextLink, useStyles2 } from '@grafana/ui';
+import { type GrafanaTheme2, type PanelData } from '@grafana/data';
+import { Alert, Combobox, InlineField, InlineFieldRow, TextLink, useStyles2 } from '@grafana/ui';
 
 import { AdHocFilter } from './_importedDependencies/components/AdHocFilter/AdHocFilter';
 import { type AdHocVariableFilter } from './_importedDependencies/components/AdHocFilter/types';
@@ -13,15 +13,35 @@ import { getDS } from './utils';
 
 export function ServiceGraphSection({
   graphDatasourceUid,
+  data,
   query,
   onChange,
+  onRunQuery,
 }: {
   graphDatasourceUid?: string;
+  data?: PanelData;
   query: TempoQuery;
   onChange: (value: TempoQuery) => void;
+  onRunQuery: () => void;
 }) {
   const styles = useStyles2(getStyles);
+  const focusId = useId();
   const dsState = useAsync(() => getDS(graphDatasourceUid), [graphDatasourceUid]);
+
+  const services = useMemo(() => {
+    const nodes = data?.series.find(
+      (frame) =>
+        frame.refId === query.refId && frame.name === 'Nodes' && frame.meta?.preferredVisualisationType === 'nodeGraph'
+    );
+    const ids: string[] = nodes?.meta?.custom?.serviceNames ?? nodes?.fields.find((f) => f.name === 'id')?.values ?? [];
+    // Combobox uses the selected index as its keyboard default, even after filtering.
+    const names = ids.slice().sort();
+    const selected = names.indexOf(query.serviceMapFocus ?? '');
+    if (selected > 0) {
+      names.unshift(...names.splice(selected, 1));
+    }
+    return names.map((value) => ({ value }));
+  }, [data?.series, query.refId, query.serviceMapFocus]);
 
   // Check if service graph metrics are being collected. If not, displays a warning
   const [hasKeys, setHasKeys] = useState<boolean | undefined>(undefined);
@@ -73,6 +93,26 @@ export function ServiceGraphSection({
 
   return (
     <div>
+      <InlineFieldRow>
+        <InlineField label="Focus service" labelWidth={14} grow>
+          <Combobox
+            id={focusId}
+            options={services}
+            value={query.serviceMapFocus}
+            isClearable
+            createCustomValue
+            customValueDescription="Use exact service name"
+            noOptionsMessage="Run the service graph query to load services"
+            placeholder={
+              query.serviceMapIncludeNamespace ? 'namespace/service (optional)' : 'Search services (optional)'
+            }
+            onChange={(option) => {
+              onChange({ ...query, serviceMapFocus: option?.value });
+              onRunQuery();
+            }}
+          />
+        </InlineField>
+      </InlineFieldRow>
       <InlineFieldRow>
         <InlineField label="Filter" labelWidth={14} grow>
           <AdHocFilter
