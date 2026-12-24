@@ -9,16 +9,16 @@ require (
 	github.com/gogo/protobuf v1.3.2
 	github.com/golang/protobuf v1.5.4
 	github.com/grafana/dsconfig/schema v0.0.14
-	github.com/grafana/grafana-plugin-sdk-go v0.302.0
-	github.com/grafana/tempo/v3 v3.1.0-rc.1.0.20261119210622-2e493e1d3b68
+	github.com/grafana/grafana-plugin-sdk-go v0.303.3
+	github.com/grafana/tempo/v3 v3.1.2
 	github.com/magefile/mage v1.17.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/stretchr/testify v1.12.1
-	go.opentelemetry.io/collector/pdata v1.71.0
-	go.opentelemetry.io/otel v1.47.0
-	go.opentelemetry.io/otel/trace v1.47.0
-	google.golang.org/grpc v1.85.0
-	k8s.io/kube-openapi v0.0.0-20261014044854-ca3452a79603
+	go.opentelemetry.io/collector/pdata v1.73.0
+	go.opentelemetry.io/otel v1.48.0
+	go.opentelemetry.io/otel/trace v1.48.0
+	google.golang.org/grpc v1.86.0
+	k8s.io/kube-openapi v0.0.0-20261124193638-7c5f465a2be7
 )
 
 require (
