@@ -37,6 +37,8 @@ type TempoQuery struct {
 	MaxDuration *string `json:"maxDuration,omitempty"`
 	// Filters to be included in a PromQL query to select data for the service graph. Example: {client="app",service="app"}. Providing multiple values will produce union of results for each filter, using PromQL OR operator internally.
 	ServiceMapQuery *StringOrArrayOfString `json:"serviceMapQuery,omitempty"`
+	// Node ID to focus on, including the namespace when enabled.
+	ServiceMapFocus *string `json:"serviceMapFocus,omitempty"`
 	// Use service.namespace in addition to service.name to uniquely identify a service.
 	ServiceMapIncludeNamespace *bool `json:"serviceMapIncludeNamespace,omitempty"`
 	// Whether to use native histograms for service map queries

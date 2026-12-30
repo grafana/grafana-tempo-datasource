@@ -106,6 +106,14 @@ test.describe('Query editor', () => {
       // the radio selection alone is enough to know the editor remounted —
       // the visible search filters from the Search panel must be gone.
       await expect(queryRow.getByText('Service Name', { exact: true })).toHaveCount(0);
+      const focus = queryRow.getByRole('combobox', { name: 'Focus service' });
+      await expect(focus).toBeEmpty();
+      await focus.fill('checkout');
+      await expect(page.getByRole('option').filter({ hasText: 'checkout' }).first()).toBeVisible();
+      await focus.press('Enter');
+      await expect(focus).toHaveValue('checkout');
+      await queryRow.getByRole('button', { name: 'Clear value' }).click();
+      await expect(focus).toBeEmpty();
     });
 
     test('Import trace opens the upload modal', async ({ page }) => {

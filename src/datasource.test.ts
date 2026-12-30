@@ -514,6 +514,90 @@ describe('Tempo data source', () => {
 });
 
 describe('Tempo service graph view', () => {
+  it('leaves existing service graph filters to Prometheus when focus is unset', async () => {
+    const replace = (value?: string) => value?.replace('$zone', 'unexpected') ?? '';
+    const ds = createTempoDatasource({ replace }, { jsonData: { serviceMap: { datasourceUid: 'prom' } } });
+    const prom = prometheusMock();
+    setDataSourceSrv(dataSourceSrvWithPrometheus(prom));
+    await lastValueFrom(
+      ds.query({
+        targets: [{ refId: 'A', queryType: 'serviceMap', serviceMapQuery: '{zone="$zone"}' }],
+        range: getDefaultTimeRange(),
+      } as DataQueryRequest<TempoQuery>)
+    );
+    expect(jest.mocked(prom.query).mock.calls[0][0].targets[0]).toMatchObject({
+      expr: expect.stringContaining('{zone="$zone"}'),
+    });
+  });
+
+  it('applies focus to the active graph and its span metrics without limiting the graph to one hop', async () => {
+    const replace = (value?: string) => (value === '$target' ? 'db' : 'unexpected');
+    const ds = createTempoDatasource({ replace }, { jsonData: { serviceMap: { datasourceUid: 'prom' } } });
+    const prom = prometheusMock();
+    // Prometheus echoes each expression as the frame refId, including the service matcher.
+    jest
+      .mocked(prom.query)
+      .mockReturnValueOnce(of({ data: [totalsPromMetric] }))
+      .mockImplementationOnce(({ targets }) => of({ data: [{ ...rateMetric, refId: targets[0].refId }] }))
+      .mockImplementationOnce(({ targets }) => of({ data: [{ ...durationMetric, refId: targets[2].refId }] }));
+    setDataSourceSrv(dataSourceSrvWithPrometheus(prom));
+    const response = await lastValueFrom(
+      ds.query({
+        targets: [
+          { refId: 'A', queryType: 'serviceMap', hide: true, serviceMapFocus: 'missing' },
+          { refId: 'B', queryType: 'serviceMap', serviceMapFocus: '$target', serviceMapQuery: '{cluster="prod"}' },
+        ],
+        range: getDefaultTimeRange(),
+        app: CoreApp.Explore,
+      } as DataQueryRequest<TempoQuery>)
+    );
+
+    const requests = jest.mocked(prom.query).mock.calls;
+    expect(requests[0][0].targets[0]).toMatchObject({
+      expr: 'sum by (client, server) (rate(traces_service_graph_request_server_seconds_sum{cluster="prod"}[$__range]))',
+    });
+    expect(requests[1][0].targets[0]).toMatchObject({
+      expr: 'topk(5, sum(rate(traces_spanmetrics_calls_total{service="db",cluster="prod",span_kind="SPAN_KIND_SERVER"}[$__range])) by (span_name))',
+    });
+    expect(response.data[0].fields).toContainEqual(
+      expect.objectContaining({ name: 'Duration (p90)', values: ['0', durationMetric.fields[1].values[0]] })
+    );
+    expect(response.data[1].refId).toBe('B');
+    expect(response.data[2].fields[0].values).toEqual(['app_db', 'lb_app']);
+  });
+
+  it('skips span metrics when no service matches the focus', async () => {
+    const ds = createTempoDatasource(undefined, { jsonData: { serviceMap: { datasourceUid: 'prom' } } });
+    const prom = prometheusMock();
+    setDataSourceSrv(dataSourceSrvWithPrometheus(prom));
+    const response = await lastValueFrom(
+      ds.query({
+        targets: [{ refId: 'A', queryType: 'serviceMap', serviceMapFocus: 'absent' }],
+        range: getDefaultTimeRange(),
+      } as DataQueryRequest<TempoQuery>)
+    );
+    expect(prom.query).toHaveBeenCalledTimes(1);
+    expect(response.data.map((frame) => frame.length)).toEqual([0, 0]);
+  });
+
+  it('quotes a namespaced focus in each alternative of a span metrics query', () => {
+    const request = {
+      targets: [
+        {
+          queryType: 'serviceMap',
+          serviceMapFocus: 'prod/api$&"v1',
+          serviceMapIncludeNamespace: true,
+          serviceMapQuery: ['{cluster="east"}', '{cluster="west"}'],
+        },
+      ],
+    } as DataQueryRequest<TempoQuery>;
+
+    expect(buildExpr({ expr: 'calls{}', params: [] }, '', request)).toBe(
+      'calls{service_namespace="prod",service="api$&\\"v1",cluster="east"} OR ' +
+        'calls{service_namespace="prod",service="api$&\\"v1",cluster="west"}'
+    );
+  });
+
   it('runs service graph queries', async () => {
     const ds = new TempoDatasource({
       ...defaultSettings,
