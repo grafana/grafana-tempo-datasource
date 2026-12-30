@@ -1,7 +1,14 @@
 process.env.TZ = 'Pacific/Easter';
 
+const baseConfig = require('./.config/jest.config');
+
 module.exports = {
-  ...require('./.config/jest.config'),
+  ...baseConfig,
+  transform: {
+    ...baseConfig.transform,
+    // Allowlisted dependencies such as D3 now ship .mjs entry points.
+    '^.+\\.mjs$': baseConfig.transform['^.+\\.(t|j)sx?$'],
+  },
   testMatch: [...require('./.config/jest.config').testMatch, '<rootDir>/tests/e2e/**/*.jest.{ts,tsx}'],
   moduleNameMapper: {
     ...require('./.config/jest.config').moduleNameMapper,
